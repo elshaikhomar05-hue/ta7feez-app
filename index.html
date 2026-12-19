@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حلقات مسجد عمر بن عبد العزيز</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--k:#0e0c09;--c:#1a160f;--g:#c9a24b;--b:#f3e9d2;--m:#a89f8a;--r:#c0553f;--ok:#6fae6b}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--k);color:var(--b);font-family:Cairo,Tahoma,sans-serif;font-size:16px}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select{font:inherit}
+.wrap{max-width:520px;margin:auto;padding:16px}
+.splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px}
+.splash h1{font-size:30px;color:var(--g);font-weight:800}
+.splash small{color:var(--m);font-size:12px}
+.bar{width:70%;height:4px;background:#2a2418;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--g)}
+.logo{width:96px;height:96px}
+.card{background:var(--c);border:1px solid #3a3020;border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:20px;color:var(--g);margin-bottom:10px}
+label{display:block;font-size:13px;color:var(--m);margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #4a3d25;background:var(--b);color:#1b1608;min-height:46px}
+.btn{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:10px;background:var(--g);color:#1b1608;font-weight:800;cursor:pointer}
+.btn.o{background:none;border:1px solid var(--g);color:var(--g)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top button{width:auto;padding:0 14px;margin:0;min-height:38px}
+.tabs{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+.tabs button{flex:1;min-width:max-content;padding:10px 12px;border-radius:10px;border:1px solid #4a3d25;background:none;color:var(--b);cursor:pointer}
+.tabs button.on{background:var(--g);color:#1b1608;font-weight:800}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.st button{min-height:44px;border-radius:10px;border:1px solid #4a3d25;background:none;color:var(--b);cursor:pointer}
+.st button.p.on{background:var(--ok);color:#10200f;font-weight:800}
+.st button.a.on{background:var(--r);color:#fff;font-weight:800}
+.st button.e.on{background:var(--g);color:#1b1608;font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row b{font-weight:600}
+.mut{color:var(--m);font-size:13px}
+.del{background:none;border:1px solid var(--r);color:var(--r);border-radius:8px;padding:6px 12px;cursor:pointer}
+.err{color:#ff9a86;font-size:14px;margin-top:10px;min-height:20px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--b);color:#1b1608;padding:12px 18px;border-radius:10px;font-weight:600;z-index:9;max-width:90%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const K='halaqat_v1',$=id=>document.getElementById(id);
+let D;try{D=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+D=D||{users:[],students:[],halaqat:[],att:{}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('تعذر الحفظ في المتصفح')}};
+let me=null,tab='att',err='';
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ph=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
+const nm=s=>String(s||'').trim().replace(/\s+/g,' ');
+const words=s=>nm(s).split(' ').length;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const hash=async(salt,pin)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2800)}
+const GR=['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط','الأول الثانوي','الثاني الثانوي','الثالث الثانوي'];
+const LV=['ممتاز','جيد','إعادة درس','لم يسمع'];
+const LOGO='<svg class="logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#c9a24b" stroke-width="3"/><path d="M22 66V38q14-6 28 2 14-8 28-2v28q-14-6-28 2-14-8-28-2z" fill="none" stroke="#c9a24b" stroke-width="3"/><path d="M50 40v28" stroke="#c9a24b" stroke-width="3"/></svg>';
+
+/* شاشة التحميل ٣٠ ثانية */
+function splash(){
+  $('app').innerHTML='<div class="splash">'+LOGO+'<h1>بسم الله الرحمن الرحيم</h1><small>by</small><b style="color:var(--b)">Omar Elshaikh co</b><div class="bar"><i id="pb"></i></div></div>';
+  const t0=Date.now(),iv=setInterval(()=>{const p=Math.min(1,(Date.now()-t0)/15000);$('pb').style.width=p*100+'%';if(p>=1){clearInterval(iv);try{const s=sessionStorage.getItem('me');me=D.users.find(u=>u.id===s)||null}catch(e){}R()}},200);
+}
+function R(){$('app').innerHTML=!me?(D.users.length?vLogin():vSetup()):vMain()}
+
+/* الدخول */
+const head=()=>'<div style="text-align:center;margin:18px 0">'+LOGO+'<h2 style="margin-top:8px">حلقات مسجد عمر بن عبد العزيز</h2></div>';
+function vSetup(){return '<div class="wrap">'+head()+'<div class="card"><h2>إعداد حساب الإدارة (أول تشغيل)</h2><label>الاسم الرباعي</label><input id="n"><label>رقم الجوال</label><input id="p" inputmode="tel"><label>الرمز السري (٤ أرقام فأكثر)</label><input id="k" type="password" inputmode="numeric"><button class="btn" onclick="setup()">إنشاء الحساب</button><div class="err">'+esc(err)+'</div></div></div>'}
+function vLogin(){return '<div class="wrap">'+head()+'<div class="card"><label>الاسم الرباعي</label><input id="n"><label>رقم الجوال</label><input id="p" inputmode="tel"><label>الصفة</label><select id="r"><option value="teacher">معلم</option><option value="admin">إدارة</option></select><label>الرمز السري</label><input id="k" type="password" inputmode="numeric"><button class="btn" onclick="login()">دخول</button><div class="err">'+esc(err)+'</div></div></div>'}
+async function mkUser(n,p,k,role){const salt=uid()+uid();return{id:uid(),name:nm(n),phone:ph(p),role,salt,h:await hash(salt,k)}}
+async function setup(){const n=$('n').value,p=$('p').value,k=$('k').value;
+  if(words(n)<4||ph(p).length<9||k.length<4){err='أدخل اسمًا رباعيًا وجوالًا صحيحًا ورمزًا من ٤ خانات فأكثر';return R()}
+  const u=await mkUser(n,p,k,'admin');D.users.push(u);save();me=u;err='';ss();R()}
+async function login(){const n=nm($('n').value),p=ph($('p').value),r=$('r').value,k=$('k').value;
+  const u=D.users.find(u=>u.name===n&&u.phone===p);
+  if(u&&(await hash(u.salt,k))===u.h&&(r==='teacher'||u.role==='admin')){me=u;err='';tab='att';ss();R()}else{err='بيانات الدخول أو الصلاحية غير صحيحة';R()}}
+const ss=()=>{try{sessionStorage.setItem('me',me?me.id:'')}catch(e){}};
+function out(){me=null;ss();R()}
+
+/* الواجهة الرئيسية */
+function vMain(){const adm=me.role==='admin';
+  let h='<div class="wrap"><div class="top card"><div><b>'+esc(me.name)+'</b><div class="mut">'+(adm?'الإدارة والتحضير':'معلم')+'</div></div><button class="btn o" onclick="out()">خروج</button></div>';
+  if(adm)h+='<div class="tabs">'+[['att','التحضير'],['stu','الطلاب'],['tea','المعلمون'],['hal','الحلقات']].map(t=>'<button class="'+(tab===t[0]?'on':'')+'" onclick="tab=\''+t[0]+'\';R()">'+t[1]+'</button>').join('')+'</div>';
+  const t=adm?tab:'att';
+  return h+(t==='att'?vAtt():t==='stu'?vStu():t==='tea'?vTea():vHal())+'</div>'}
+
+/* التحضير */
+const A=()=>(D.att[today()]=D.att[today()]||{});
+const myStudents=()=>{const ids=D.halaqat.filter(h=>h.teacherId===me.id).map(h=>h.id);return D.students.filter(s=>ids.includes(s.halaqa))};
+function sel(id,f,v){return '<select onchange="setF(\''+id+'\',\''+f+'\',this.value)"><option value="">اختر</option>'+LV.map(x=>'<option'+(v===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'}
+function vAtt(){const st=myStudents();
+  if(!st.length)return '<div class="card"><h2>التحضير</h2><div class="mut">لا يوجد طلاب في حلقتك حتى الآن.'+(me.role==='admin'?' أضف حلقة وطلابًا من التبويبات.':'')+'</div></div>';
+  let h='<button class="btn" style="margin:0" onclick="pdf()">تحميل الحضور pdf</button>';
+  st.forEach(s=>{const r=A()[s.id]||{};
+    h+='<div class="card"><b>'+esc(s.name)+'</b><div class="st">'+[['p','حاضر'],['a','غائب'],['e','مستأذن']].map(x=>'<button class="'+x[0]+(r.s===x[0]?' on':'')+'" onclick="setS(\''+s.id+'\',\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div>';
+    if(r.s==='p')h+='<label>تسميع الدرس</label>'+sel(s.id,'t',r.t)+'<label>المراجعة</label>'+sel(s.id,'r',r.r);
+    if(r.s==='e')h+='<label>سبب الاستئذان</label><input value="'+esc(r.reason||'')+'" oninput="setF(\''+s.id+'\',\'reason\',this.value,1)">';
+    h+='</div>'});
+  return h}
+function setS(id,v){const r=A()[id]=A()[id]||{};r.s=v;if(v!=='p'){delete r.t;delete r.r}if(v!=='e')delete r.reason;save();R()}
+function setF(id,f,v,q){const r=A()[id]=A()[id]||{};r[f]=v;save();if(!q)R()}
+
+/* الطلاب */
+function vStu(){return '<div class="card"><h2>إضافة طالب</h2><label>الاسم الرباعي</label><input id="sn"><label>الصف الدراسي</label><select id="sg">'+GR.map(g=>'<option>'+g+'</option>').join('')+'</select><label>جوال الطالب (اختياري)</label><input id="sp" inputmode="tel"><label>جوال ولي الأمر (إجباري)</label><input id="gp" inputmode="tel"><label>الحلقة</label><select id="sh"><option value="">بدون حلقة</option>'+D.halaqat.map(h=>'<option value="'+h.id+'">'+esc(h.name)+'</option>').join('')+'</select><button class="btn" onclick="addStu()">إضافة</button><div class="err" id="e1"></div></div>'+
+  '<div class="card"><h2>الطلاب ('+D.students.length+')</h2>'+(D.students.map(s=>'<div class="row" style="padding:8px 0;border-top:1px solid #2a2418"><div><b>'+esc(s.name)+'</b><div class="mut">'+esc(s.grade)+' • ولي الأمر: '+esc(s.guardian)+(s.phone?' • الطالب: '+esc(s.phone):'')+'</div></div><button class="del" onclick="delStu(\''+s.id+'\')">حذف</button></div>').join('')||'<div class="mut">لا يوجد طلاب.</div>')+'</div>'}
+function addStu(){const n=$('sn').value,g=ph($('gp').value);
+  if(words(n)<4||g.length<9){$('e1').textContent='أدخل اسمًا رباعيًا وجوال ولي الأمر';return}
+  D.students.push({id:uid(),name:nm(n),grade:$('sg').value,phone:ph($('sp').value),guardian:g,halaqa:$('sh').value});save();R()}
+function delStu(id){if(!confirm('حذف الطالب؟'))return;D.students=D.students.filter(s=>s.id!==id);Object.values(D.att).forEach(d=>delete d[id]);save();R()}
+
+/* المعلمون */
+function vTea(){return '<div class="card"><h2>إضافة معلم</h2><label>الاسم الرباعي</label><input id="tn"><label>رقم الجوال</label><input id="tp" inputmode="tel"><label>الرمز السري</label><input id="tk" type="password" inputmode="numeric"><button class="btn" onclick="addTea()">إضافة</button><div class="err" id="e2"></div></div>'+
+  '<div class="card"><h2>المعلمون والإدارة</h2>'+D.users.map(u=>'<div class="row" style="padding:8px 0;border-top:1px solid #2a2418"><div><b>'+esc(u.name)+'</b><div class="mut">'+esc(u.phone)+' • '+(u.role==='admin'?'إدارة':'معلم')+'</div></div>'+(u.role==='teacher'?'<button class="del" onclick="delTea(\''+u.id+'\')">حذف</button>':'')+'</div>').join('')+'</div>'}
+async function addTea(){const n=$('tn').value,p=ph($('tp').value),k=$('tk').value;
+  if(words(n)<4||p.length<9||k.length<4){$('e2').textContent='أدخل اسمًا رباعيًا وجوالًا ورمزًا من ٤ خانات فأكثر';return}
+  if(D.users.some(u=>u.phone===p)){$('e2').textContent='رقم الجوال مسجل مسبقًا';return}
+  D.users.push(await mkUser(n,p,k,'teacher'));save();R()}
+function delTea(id){if(!confirm('حذف المعلم؟'))return;D.users=D.users.filter(u=>u.id!==id);D.halaqat.forEach(h=>{if(h.teacherId===id)h.teacherId=''});save();R()}
+
+/* الحلقات */
+function vHal(){return '<div class="card"><h2>إضافة حلقة</h2><label>اسم الحلقة</label><input id="hn"><label>المعلم</label><select id="ht">'+D.users.map(u=>'<option value="'+u.id+'">'+esc(u.name)+'</option>').join('')+'</select><button class="btn" onclick="addHal()">إضافة</button><div class="err" id="e3"></div></div>'+
+  '<div class="card"><h2>الحلقات</h2>'+(D.halaqat.map(h=>{const t=D.users.find(u=>u.id===h.teacherId);return '<div class="row" style="padding:8px 0;border-top:1px solid #2a2418"><div><b>'+esc(h.name)+'</b><div class="mut">'+(t?esc(t.name):'بدون معلم')+' • '+D.students.filter(s=>s.halaqa===h.id).length+' طالب</div></div><button class="del" onclick="delHal(\''+h.id+'\')">حذف</button></div>'}).join('')||'<div class="mut">لا توجد حلقات.</div>')+'</div>'}
+function addHal(){const n=nm($('hn').value);if(!n){$('e3').textContent='اكتب اسم الحلقة';return}D.halaqat.push({id:uid(),name:n,teacherId:$('ht').value});save();R()}
+function delHal(id){if(!confirm('حذف الحلقة؟ سيبقى طلابها بدون حلقة.'))return;D.halaqat=D.halaqat.filter(h=>h.id!==id);D.students.forEach(s=>{if(s.halaqa===id)s.halaqa=''});save();R()}
+
+/* كشف PDF */
+async function pdf(){const st=myStudents(),a=A();
+  const bad=st.filter(s=>{const r=a[s.id];return !r||!r.s||(r.s==='p'&&(!r.t||!r.r))||(r.s==='e'&&!nm(r.reason))});
+  if(bad.length){toast('أكمل تحضير: '+bad[0].name+(bad.length>1?' و'+(bad.length-1)+' آخرين':''));return}
+  try{await document.fonts.load('600 26px Cairo')}catch(e){}
+  const F='Cairo,Tahoma,Arial,sans-serif',d=new Date(),day=d.toLocaleDateString('ar-SA-u-ca-gregory',{weekday:'long'}),dt=d.toLocaleDateString('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'});
+  const L={p:'حاضر',a:'غائب',e:'مستأذن'},per=26,pages=[];
+  for(let i=0;i<st.length||!pages.length;i+=per){
+    const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,1240,1754);x.direction='rtl';x.textAlign='right';x.textBaseline='middle';
+    x.fillStyle='#8a6a1f';x.font='800 44px '+F;x.fillText('حلقات مسجد عمر بن عبد العزيز',1160,100);
+    x.fillStyle='#222';x.font='600 28px '+F;x.fillText('كشف الحضور',1160,160);
+    x.fillText('اليوم: '+day+'    التاريخ: '+dt,1160,215);x.fillText('المعلم: '+me.name,1160,265);
+    x.fillStyle='#e9dcb8';x.fillRect(80,300,1080,52);x.fillStyle='#111';x.font='800 24px '+F;
+    x.fillText('م',1140,326);x.fillText('اسم الطالب',1080,326);x.fillText('الحالة',690,326);x.fillText('التسميع',540,326);x.fillText('المراجعة',340,326);
+    x.font='600 23px '+F;
+    st.slice(i,i+per).forEach((s,j)=>{const r=a[s.id],y=380+j*50;
+      x.strokeStyle='#ddd';x.beginPath();x.moveTo(80,y+25);x.lineTo(1160,y+25);x.stroke();x.fillStyle='#111';
+      x.fillText(String(i+j+1),1140,y);x.fillText(fit(x,s.name,520),1080,y);x.fillText(L[r.s],690,y);
+      if(r.s==='p'){x.fillText(r.t,540,y);x.fillText(r.r,340,y)}
+      else if(r.s==='e')x.fillText(fit(x,'السبب: '+nm(r.reason),500),590,y)});
+    pages.push(c)}
+  const js=pages.map(c=>{const b=atob(c.toDataURL('image/jpeg',.92).split(',')[1]);const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return{d:u,w:c.width,h:c.height}});
+  const a2=document.createElement('a');a2.href=URL.createObjectURL(build(js));a2.download='حضور-'+today()+'.pdf';document.body.appendChild(a2);a2.click();a2.remove();toast('تم تنزيل الكشف')}
+function fit(x,t,w){if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+function build(pg){const e=new TextEncoder(),ch=[],off=[];let p=0;const w=v=>{const b=typeof v==='string'?e.encode(v):v;ch.push(b);p+=b.length};
+  w('%PDF-1.4\n');const n=pg.length,O=(i,f)=>{off[i]=p;w(i+' 0 obj\n');f();w('\nendobj\n')};
+  O(1,()=>w('<</Type/Catalog/Pages 2 0 R>>'));
+  O(2,()=>w('<</Type/Pages/Count '+n+'/Kids['+pg.map((_,i)=>(5+3*i)+' 0 R').join(' ')+']>>'));
+  pg.forEach((j,i)=>{O(3+3*i,()=>{w('<</Type/XObject/Subtype/Image/Width '+j.w+'/Height '+j.h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+j.d.length+'>>\nstream\n');w(j.d);w('\nendstream')});
+    const c='q 595 0 0 842 0 0 cm /I Do Q';O(4+3*i,()=>w('<</Length '+c.length+'>>\nstream\n'+c+'\nendstream'));
+    O(5+3*i,()=>w('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I '+(3+3*i)+' 0 R>>>>/Contents '+(4+3*i)+' 0 R>>'))});
+  const xr=p,N=3+3*n;w('xref\n0 '+N+'\n0000000000 65535 f \n');for(let i=1;i<N;i++)w(String(off[i]).padStart(10,'0')+' 00000 n \n');
+  w('trailer\n<</Size '+N+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF');return new Blob(ch,{type:'application/pdf'})}
+splash();
+</script>
+</body>
+</html>
